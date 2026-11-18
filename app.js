@@ -64,6 +64,7 @@
       if ($("administracion")) $("administracion").hidden = false;
       if ($("formProyecto")) $("formProyecto").hidden = false;
       await cargarEstadisticas();
+      await cargarGestion();
     }
   }
 
@@ -274,6 +275,133 @@
       if (error) { alert("No se pudo actualizar: " + error.message); return; }
       await cargarEstadisticas();
       await cargarProyectos();
+      await cargarGestion();
+    });
+  }
+
+  // ---- ADMINISTRACIÓN DE ARCHIVOS (solo administrador) ----
+
+  async function cargarGestion() {
+    if (!administrador) return;
+    const contenedor = $("listaAdmin");
+    if (!contenedor) return;
+    contenedor.innerHTML = '<div class="loading-card">Cargando archivos...</div>';
+
+    const { data, error } = await db
+      .from("projects").select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) { contenedor.textContent = "No se pudo cargar la lista: " + error.message; return; }
+    if (!data?.length) { contenedor.innerHTML = "<p>Aún no hay proyectos en la base de datos.</p>"; return; }
+
+    contenedor.innerHTML = data.map(p => `
+      <article class="card admin-file-card" data-id="${escapar(p.id)}">
+        <h3>${escapar(p.title)}</h3>
+        <p>${escapar(p.description || "")}</p>
+        <p>Tipo: ${escapar((p.type || "").toUpperCase())} · Estado: ${escapar(p.status || "")} · Descargas: ${Number(p.download_count || 0)}</p>
+        <p class="muted">Archivo: ${escapar(p.file_path || "")}</p>
+        <div class="pending-actions">
+          <button class="approve-button" data-edit="${escapar(p.id)}">EDITAR</button>
+          <button class="filter" data-toggle="${escapar(p.id)}">${p.status === "approved" ? "DESACTIVAR" : "ACTIVAR"}</button>
+          <button class="reject-button" data-delete="${escapar(p.id)}">ELIMINAR</button>
+        </div>
+        <form class="admin-edit-form" data-form="${escapar(p.id)}" hidden>
+          <input name="titulo" value="${escapar(p.title)}" maxlength="100" required>
+          <textarea name="descripcion" maxlength="2000" required>${escapar(p.description || "")}</textarea>
+          <label>Reemplazar archivo (opcional)</label>
+          <input type="file" name="archivo">
+          <label>Reemplazar portada (opcional)</label>
+          <input type="file" name="portada" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+          <button class="btn-primary" type="submit">GUARDAR CAMBIOS</button>
+        </form>
+      </article>`).join("");
+  }
+
+  async function eliminarProyecto(id) {
+    const { data: proyecto } = await db.from("projects").select("file_path").eq("id", id).maybeSingle();
+    if (proyecto?.file_path) await db.storage.from("store-files").remove([proyecto.file_path]);
+    const { error } = await db.from("projects").delete().eq("id", id);
+    if (error) { alert("No se pudo eliminar: " + error.message); return false; }
+    return true;
+  }
+
+  const listaAdminEl = $("listaAdmin");
+  if (listaAdminEl) {
+    listaAdminEl.addEventListener("click", async e => {
+      if (!administrador) return;
+      const { edit, toggle, delete: eliminar } = e.target.dataset;
+      const id = edit || toggle || eliminar;
+      if (!id) return;
+
+      if (edit) {
+        const formulario = listaAdminEl.querySelector(`[data-form="${id}"]`);
+        if (formulario) formulario.hidden = !formulario.hidden;
+        return;
+      }
+
+      if (toggle) {
+        const { data: proyecto } = await db.from("projects").select("status").eq("id", id).maybeSingle();
+        const nuevoEstado = proyecto?.status === "approved" ? "pending" : "approved";
+        const { error } = await db.from("projects").update({ status: nuevoEstado }).eq("id", id);
+        if (error) { alert("No se pudo cambiar el estado: " + error.message); return; }
+        await cargarGestion(); await cargarProyectos(); await cargarEstadisticas();
+        return;
+      }
+
+      if (eliminar) {
+        if (!confirm("¿Eliminar este proyecto y su archivo de forma permanente?")) return;
+        if (await eliminarProyecto(id)) {
+          await cargarGestion(); await cargarProyectos(); await cargarEstadisticas();
+        }
+      }
+    });
+
+    listaAdminEl.addEventListener("submit", async e => {
+      const formulario = e.target.closest(".admin-edit-form");
+      if (!formulario || !administrador) return;
+      e.preventDefault();
+
+      const id = formulario.dataset.form;
+      const datos = new FormData(formulario);
+      const titulo = String(datos.get("titulo") || "").trim();
+      const descripcion = String(datos.get("descripcion") || "").trim();
+      const archivo = datos.get("archivo");
+      const portada = datos.get("portada");
+
+      try {
+        if (titulo.length < 3) throw Error("El título debe tener al menos 3 caracteres.");
+        if (!descripcion) throw Error("Escribe una descripción.");
+
+        const cambios = { title: titulo, description: descripcion };
+
+        if (archivo?.size) {
+          if (!/\.(apk|zip|html|htm)$/.test(archivo.name.toLowerCase())) throw Error("El archivo debe ser APK, ZIP o HTML.");
+          if (archivo.size > 100 * 1024 * 1024) throw Error("El archivo supera 100 MB.");
+          const nombreSeguro = archivo.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const nuevaRuta = `${usuario.id}/${crypto.randomUUID()}-${nombreSeguro}`;
+          const subida = await db.storage.from("store-files").upload(nuevaRuta, archivo);
+          if (subida.error) throw subida.error;
+          cambios.file_path = nuevaRuta;
+        }
+
+        if (portada?.size) {
+          if (!/^image\/(png|jpeg|webp)$/.test(portada.type)) throw Error("La portada debe ser PNG, JPG o WEBP.");
+          const portadaSegura = portada.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const rutaImagen = `${usuario.id}/${crypto.randomUUID()}-${portadaSegura}`;
+          const subidaImagen = await db.storage.from("store-images").upload(rutaImagen, portada);
+          if (subidaImagen.error) throw subidaImagen.error;
+          cambios.cover_url = db.storage.from("store-images").getPublicUrl(rutaImagen).data.publicUrl;
+        }
+
+        const { error } = await db.from("projects").update(cambios).eq("id", id);
+        if (error) throw error;
+
+        formulario.reset();
+        formulario.hidden = true;
+        await cargarGestion(); await cargarProyectos();
+      } catch (error) {
+        alert("No se pudo guardar: " + (error.message || error));
+      }
     });
   }
 
@@ -316,3 +444,23 @@
     await cargarProyectos();
   })();
 })();
+
+  // ---- TILT 3D en las tarjetas del catálogo ----
+  const grid3d = $("proyectos");
+  if (grid3d) {
+    grid3d.addEventListener("pointermove", e => {
+      const card = e.target.closest(".card");
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width - .5;
+      const py = (e.clientY - rect.top) / rect.height - .5;
+      card.style.setProperty("--ty", (px * 10).toFixed(2) + "deg");
+      card.style.setProperty("--tx", (-py * 10).toFixed(2) + "deg");
+    });
+    grid3d.addEventListener("pointerleave", () => {
+      grid3d.querySelectorAll(".card").forEach(c => {
+        c.style.setProperty("--tx", "0deg");
+        c.style.setProperty("--ty", "0deg");
+      });
+    });
+  }

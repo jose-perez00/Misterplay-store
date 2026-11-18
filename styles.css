@@ -415,6 +415,191 @@ input:focus, textarea:focus, select:focus { border-color: var(--cyan); box-shado
   .hero-points { gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
+
+/* ============ PRO 3D UPGRADE ============ */
+
+body {
+  background:
+    radial-gradient(ellipse at 12% -5%, #16255c 0, transparent 40%),
+    radial-gradient(ellipse at 88% 20%, #2a1254 0, transparent 40%),
+    radial-gradient(ellipse at 50% 110%, #0a2c4e 0, transparent 45%),
+    var(--bg);
+}
+
+/* Suelo de rejilla con perspectiva 3D */
+body::before {
+  content: "";
+  position: fixed;
+  left: -50%; right: -50%; bottom: -10%; height: 55vh;
+  background-image:
+    linear-gradient(#3de8ff22 1px, transparent 1px),
+    linear-gradient(90deg, #3de8ff22 1px, transparent 1px);
+  background-size: 44px 44px;
+  transform: perspective(520px) rotateX(62deg);
+  transform-origin: top center;
+  mask-image: linear-gradient(to top, #000 0%, transparent 85%);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 85%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Estrellas */
+body::after {
+  content: "";
+  position: fixed; inset: 0;
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 22%, #cfefff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 34% 68%, #9fd8ff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 58% 14%, #e7d4ff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 72% 52%, #bfeaff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 88% 78%, #d0e6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 88%, #ffffff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 46% 40%, #ffe9c9 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 64% 84%, #ffffff 50%, transparent 51%);
+  opacity: .5;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Título hero con profundidad tipo 3D extruido */
+.hero h1 {
+  letter-spacing: -2px;
+  background: linear-gradient(180deg, #ffffff 20%, #bcd6ff 60%, #7fa6ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #16306e) drop-shadow(0 9px 0 #0a1330) drop-shadow(0 20px 35px #000c);
+}
+.hero h1 span {
+  background: linear-gradient(180deg, #aef8ff, #35eaff 45%, #2f7bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #0c4a7d) drop-shadow(0 8px 0 #0a2a52) drop-shadow(0 0 30px #29dfff88);
+}
+
+/* Orbe: capas 3D + anillo giratorio */
+.hero-art { perspective: 1000px; }
+.orb-core {
+  width: 215px; height: 215px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, #7ff3ff 0%, #2e6bd6 32%, #182252 62%, #0a0f26 100%);
+  box-shadow:
+    inset 0 -22px 45px #000a,
+    inset 0 12px 25px #ffffff2e,
+    0 0 0 1px #7deaff55,
+    0 25px 60px #000d,
+    0 0 80px #2fd8ff4d;
+  animation: levitar 5s ease-in-out infinite, giro-suave 14s linear infinite;
+}
+.orb-core::before {
+  content: "";
+  position: absolute; inset: 14px;
+  border-radius: 50%;
+  border: 1px solid #8ff0ff55;
+  box-shadow: inset 0 0 30px #35e3ff33;
+}
+.orb-core::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 320px; height: 320px;
+  margin: -160px 0 0 -160px;
+  border-radius: 50%;
+  border: 1px dashed #6fe6ff66;
+  transform: rotateX(72deg);
+  animation: anillo 9s linear infinite;
+}
+.orb-logo { text-shadow: 0 3px 0 #1a72b8, 0 7px 0 #123a78, 0 14px 0 #0b1c44, 0 0 35px #2fe4ff; }
+@keyframes giro-suave {
+  0%,100% { transform: rotateY(-10deg) rotateX(9deg); }
+  50% { transform: rotateY(10deg) rotateX(-7deg); }
+}
+@keyframes anillo {
+  from { transform: rotateX(72deg) rotateZ(0deg); }
+  to { transform: rotateX(72deg) rotateZ(360deg); }
+}
+
+/* Chips flotantes tipo cristal */
+.floating-chip {
+  border: 1px solid #9becff88;
+  background: linear-gradient(145deg, #ffffff1f, #ffffff05), linear-gradient(145deg, #233b6d, #0d1229);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 7px 0 #080d20, 0 14px 30px #0009, 0 0 26px #35dfff44;
+}
+
+/* Tarjetas: cristal + tilt 3D dinámico (via JS) */
+.card, .membership-card, .stat-card, .admin-box {
+  border: 1px solid #3a4a7a;
+  background: linear-gradient(150deg, #1c2650e8, #0d1330ee 60%, #150e2fe8);
+  backdrop-filter: blur(10px);
+  will-change: transform;
+}
+.card {
+  transition: transform .18s ease-out, border-color .3s, box-shadow .3s;
+}
+.card::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 32%, #9be9ff2b 47%, #ffffff38 50%, #9be9ff2b 53%, transparent 68%);
+  transform: translateX(-120%);
+  transition: transform .8s ease;
+  pointer-events: none;
+}
+.card:hover::after { transform: translateX(120%); }
+.card:hover {
+  transform: perspective(900px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg)) translateY(-8px) scale(1.02);
+  border-color: #56e9ff;
+  box-shadow: 0 12px 0 #070b1a, 0 30px 55px #000b, 0 0 45px #2cdfff33;
+}
+.card img { height: 175px; }
+
+/* Botones con bisel 3D */
+.btn-primary {
+  background: linear-gradient(180deg, #7ef4ff, #3d9dff 55%, #7d55ff);
+  box-shadow: 0 6px 0 #133c7d, 0 14px 30px #218eff55, inset 0 2px 3px #fffd, inset 0 -3px 5px #0004;
+}
+.btn-primary:active, .btn-secondary:active { transform: translateY(2px); box-shadow: 0 3px 0 #133c7d, 0 6px 14px #0007; }
+.btn-secondary { box-shadow: 0 6px 0 #090d20, 0 12px 22px #0008, inset 0 2px 2px #ffffff1c; }
+
+/* Membresías: tarjeta destacada flotante */
+.membership-card { transform-style: preserve-3d; }
+.membership-card:hover { transform: perspective(900px) rotateX(4deg) rotateY(-4deg) translateY(-9px); }
+.membership-card.premium, .membership-card.vip { position: relative; }
+.membership-card.premium { background: linear-gradient(150deg, #2a1a5cee, #120c2ce8); }
+.membership-card.premium::before, .membership-card.vip::before {
+  content: "RECOMENDADO";
+  position: absolute;
+  top: -12px; left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 9px; font-weight: 900; letter-spacing: 2px;
+  color: #061020;
+  background: linear-gradient(90deg, #4cecff, #8d78ff);
+  box-shadow: 0 4px 14px #35eaff66;
+}
+.membership-card.vip::before { content: "MÁXIMO ACCESO"; background: linear-gradient(90deg, #ffe29a, #ffbe4d); }
+
+/* Cabecera de sección con profundidad */
+.section-heading h2 {
+  text-shadow: 0 3px 0 #101740, 0 12px 24px #0008;
+}
+
+/* Topbar con degradado holográfico sutil */
+.topbar {
+  background: linear-gradient(180deg, #0b1030ee, #070a1ee6);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+
+/* Scrollbar pro */
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #070a1c; }
+::-webkit-scrollbar-thumb { background: linear-gradient(#2d6fd6, #1a2f6b); border-radius: 8px; border: 2px solid #070a1c; }
+
+@media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;

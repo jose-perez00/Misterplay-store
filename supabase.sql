@@ -68,11 +68,16 @@ using(status='approved' or owner_id=auth.uid() or is_admin());
 
 create policy "submit projects"
 on projects for insert to authenticated
-with check(owner_id=auth.uid() and status='pending');
+with check(is_admin() and owner_id=auth.uid() and status='pending');
 
 create policy "admin update projects"
 on projects for update to authenticated
 using(is_admin()) with check(is_admin());
+
+-- SOLO EL ADMINISTRADOR PUEDE ELIMINAR PROYECTOS
+create policy "admin delete projects"
+on projects for delete to authenticated
+using(is_admin());
 
 create or replace function public.register_download(
     p_project_id uuid
@@ -155,25 +160,47 @@ array['image/png','image/jpeg','image/webp']
 )
 on conflict(id) do nothing;
 
-create policy "upload own files"
+-- SOLO EL ADMINISTRADOR PUEDE SUBIR ARCHIVOS
+create policy "admin upload files"
 on storage.objects for insert to authenticated
 with check(
 bucket_id='store-files'
-and (storage.foldername(name))[1]=auth.uid()::text
+and is_admin()
 );
 
-create policy "upload own images"
+create policy "admin upload images"
 on storage.objects for insert to authenticated
 with check(
 bucket_id='store-images'
-and (storage.foldername(name))[1]=auth.uid()::text
+and is_admin()
 );
 
-create policy "delete own files"
+-- SOLO EL ADMINISTRADOR PUEDE ELIMINAR ARCHIVOS
+create policy "admin delete files"
 on storage.objects for delete to authenticated
 using(
 bucket_id in ('store-files','store-images')
-and (storage.foldername(name))[1]=auth.uid()::text
+and is_admin()
+);
+
+-- SOLO EL ADMINISTRADOR PUEDE REEMPLAZAR ARCHIVOS
+create policy "admin update files"
+on storage.objects for update to authenticated
+using(
+bucket_id in ('store-files','store-images')
+and is_admin()
+)
+with check(
+bucket_id in ('store-files','store-images')
+and is_admin()
+);
+
+-- SOLO EL ADMINISTRADOR PUEDE VER EL LISTADO DE ARCHIVOS
+create policy "admin read store files"
+on storage.objects for select to authenticated
+using(
+bucket_id='store-files'
+and is_admin()
 );
 
 create policy "read images"

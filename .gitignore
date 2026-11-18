@@ -7,3 +7,6 @@ movil-bottom.png
 Thumbs.db
 qa-*.mjs
 diag.png
+
+# Local Netlify folder
+.netlify
